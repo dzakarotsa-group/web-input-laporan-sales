@@ -660,6 +660,9 @@ async function loadSalesAccounts({ blocking = false } = {}) {
 }
 
 function enterWorkspace(user, initialLoad = false) {
+  if (!state.user) {
+    window.history.pushState({ leadDeskBackGuard: true }, "", window.location.href);
+  }
   state.user = user;
   byId("login-view").classList.add("is-hidden");
   byId("app-shell").classList.remove("is-hidden");
@@ -1084,6 +1087,23 @@ byId("logout-button").addEventListener("click", async () => {
   byId("login-view").classList.remove("is-hidden");
   showPage("overview");
   if (logoutError) showToast(logoutError);
+});
+
+window.addEventListener("popstate", () => {
+  if (!state.user) return;
+
+  const homePage = state.user.role === "admin" ? "admin" : "overview";
+  if (state.activePage !== homePage || state.activeTeamId) {
+    showPage(homePage);
+    window.history.pushState({ leadDeskBackGuard: true }, "", window.location.href);
+    return;
+  }
+
+  if (window.confirm("Yakin ingin keluar dari akun?")) {
+    byId("logout-button").click();
+  } else {
+    window.history.pushState({ leadDeskBackGuard: true }, "", window.location.href);
+  }
 });
 
 byId("open-add-sales").addEventListener("click", () => byId("add-sales-modal").showModal());
