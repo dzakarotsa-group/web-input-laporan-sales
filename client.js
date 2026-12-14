@@ -529,6 +529,9 @@ byId("today-date").textContent = new Intl.DateTimeFormat("id-ID", {
 }).format(new Date()).toLocaleUpperCase("id");
 
 function showPage(page, teamId = null) {
+  if (state.user && (state.activePage !== page || state.activeTeamId !== teamId)) {
+    window.history.pushState({ leadDeskPage: page }, "", window.location.href);
+  }
   state.activeTeamId = teamId;
   const activeTeam = state.salesTeams.find((team) => team.id === teamId);
   const labels = { overview: "Ringkasan", leads: "Data leads", "follow-up": "Follow-up", admin: "Kelola sales" };
@@ -1095,7 +1098,6 @@ window.addEventListener("popstate", () => {
   const homePage = state.user.role === "admin" ? "admin" : "overview";
   if (state.activePage !== homePage || state.activeTeamId) {
     showPage(homePage);
-    window.history.pushState({ leadDeskBackGuard: true }, "", window.location.href);
     return;
   }
 
