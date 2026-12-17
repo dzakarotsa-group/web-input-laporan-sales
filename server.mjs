@@ -532,6 +532,35 @@ async function ensureLeadColumn(table, field, title, targetSpreadsheetId) {
   if (column >= 52) {
     throw new Error(`Google Sheets request failed: Tidak ada ruang kolom untuk menambahkan ${title}.`);
   }
+  let gridColumnCount = Number(table.gridColumnCount) || table.headers.length;
+  if (column >= gridColumnCount) {
+    if (table.sheetId === undefined) {
+      const { sheets = [] } = await sheetsRequest(
+        "?fields=sheets.properties(sheetId,title,gridProperties(columnCount))", {}, targetSpreadsheetId
+      );
+      const sheet = sheets.find((item) => item.properties.title === table.title);
+      if (!sheet) throw new Error(`Google Sheets request failed: Sheet ${table.title} tidak ditemukan.`);
+      table.sheetId = sheet.properties.sheetId;
+      gridColumnCount = Number(sheet.properties.gridProperties?.columnCount) || gridColumnCount;
+      table.gridColumnCount = gridColumnCount;
+    }
+    if (column >= gridColumnCount) {
+      const columnsToAppend = column + 1 - gridColumnCount;
+      await sheetsRequest(":batchUpdate", {
+        method: "POST",
+        body: JSON.stringify({
+          requests: [{
+            appendDimension: {
+              sheetId: table.sheetId,
+              dimension: "COLUMNS",
+              length: columnsToAppend
+            }
+          }]
+        })
+      }, targetSpreadsheetId);
+      table.gridColumnCount = column + 1;
+    }
+  }
   const range = `${quoteSheetTitle(table.title)}!${columnName(column)}${table.headerRow}`;
   await sheetsRequest(`values/${encodeURIComponent(range)}?valueInputOption=RAW`, {
     method: "PUT",

@@ -42,6 +42,8 @@ test("existing sales sheet data is continued in place and kept separate per sale
   process.env.ADMIN_PASSWORD = "123456";
 
   const workbooks = new Map();
+  const gridColumnCounts = new Map();
+  const dimensionAppends = [];
   const legacyHeaders = [
     "Column 1", "Nama Sales", "Nama User", "Nomor HP", "Domisili", "Sumber Leads", "Kode Leads",
     "FU 1", "FU 2", "FU 3", "FU 4", "FU 5", "FU 6", "FU 7", "FU 8",
@@ -88,20 +90,38 @@ test("existing sales sheet data is continued in place and kept separate per sale
       const workbookId = workbookMatch[1];
       if (!workbooks.has(workbookId)) {
         const workbook = new Map();
+        const gridColumns = new Map();
         if (workbookId === "siti-sheet-id") {
           workbook.set("Input Harian", [legacyHeaders, previousLead, nameOnlyLead, phoneOnlyLead, undatedLead]);
+          gridColumns.set("Input Harian", 27);
         }
         workbooks.set(workbookId, workbook);
+        gridColumnCounts.set(workbookId, gridColumns);
       }
       const workbook = workbooks.get(workbookId);
       if (url.pathname.endsWith(":batchUpdate")) {
         for (const request of JSON.parse(init.body).requests) {
-          workbook.set(request.addSheet.properties.title, []);
+          if (request.addSheet) {
+            const title = request.addSheet.properties.title;
+            workbook.set(title, []);
+            gridColumnCounts.get(workbookId).set(title, 1000);
+          } else if (request.appendDimension) {
+            const title = [...workbook.keys()][request.appendDimension.sheetId];
+            const currentCount = gridColumnCounts.get(workbookId).get(title) || 0;
+            gridColumnCounts.get(workbookId).set(title, currentCount + request.appendDimension.length);
+            dimensionAppends.push(request.appendDimension);
+          }
         }
         return Response.json({});
       }
       return Response.json({
-        sheets: [...workbook.keys()].map((title, index) => ({ properties: { title, sheetId: index } }))
+        sheets: [...workbook.keys()].map((title, index) => ({
+          properties: {
+            title,
+            sheetId: index,
+            gridProperties: { columnCount: gridColumnCounts.get(workbookId).get(title) || 1000 }
+          }
+        }))
       });
     }
 
@@ -344,6 +364,7 @@ test("existing sales sheet data is continued in place and kept separate per sale
     assert.equal(result.response.status, 200, JSON.stringify(result.data));
     assert.equal(result.data.lead.visitBooked, true);
     assert.ok(Date.parse(result.data.lead.visitPlannedAt));
+    assert.deepEqual(dimensionAppends, [{ sheetId: 0, dimension: "COLUMNS", length: 1 }]);
     assert.equal(workbooks.get("siti-sheet-id").get("Input Harian")[0][27], "Tanggal Rencana Visit");
     assert.equal(workbooks.get("siti-sheet-id").get("Input Harian")[1][15], true);
     assert.equal(workbooks.get("siti-sheet-id").get("Input Harian")[1][27], result.data.lead.visitPlannedAt);
