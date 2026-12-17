@@ -319,7 +319,7 @@ async function ensureSheetsReady(targetSpreadsheetId = accountsSpreadsheetId, ti
       }
       for (const title of titles) {
         const headers = sheetHeaders[title];
-        const range = `${title}!A1:${String.fromCharCode(64 + headers.length)}1`;
+        const range = `${title}!A1:${columnName(headers.length - 1)}1`;
         const { values = [] } = await sheetsRequest(`values/${encodeURIComponent(range)}`, {}, targetSpreadsheetId);
         if (!values.length) {
           await sheetsRequest(`values/${encodeURIComponent(range)}?valueInputOption=RAW`, {
@@ -480,12 +480,18 @@ async function findLeadTable(targetSpreadsheetId) {
   if (leadTableCache.has(targetSpreadsheetId)) return leadTableCache.get(targetSpreadsheetId);
   const discovery = (async () => {
     const { sheets = [] } = await sheetsRequest(
-      "?fields=sheets.properties(sheetId,title)", {}, targetSpreadsheetId
+      "?fields=sheets.properties(sheetId,title,gridProperties(rowCount,columnCount))", {}, targetSpreadsheetId
     );
     let hasExistingData = false;
     for (const sheet of sheets) {
       const title = sheet.properties.title;
-      const range = `${quoteSheetTitle(title)}!A1:AZ10`;
+      const gridColumnCount = Number(sheet.properties.gridProperties?.columnCount);
+      const discoveryEndColumn = columnName(
+          Number.isFinite(gridColumnCount) && gridColumnCount > 0
+              ? gridColumnCount - 1
+              : 26
+      );
+      const range = `${quoteSheetTitle(title)}!A1:${discoveryEndColumn}10`;
       const { values = [] } = await sheetsRequest(
         `values/${encodeURIComponent(range)}`, {}, targetSpreadsheetId
       );
@@ -496,7 +502,13 @@ async function findLeadTable(targetSpreadsheetId) {
           if (schema.columns.followUpsJson === undefined && schema.columns.followUpDates[0] < 0) {
             throw new Error("Google Sheets request failed: Spreadsheet sales harus memiliki kolom FU 1 atau Follow-ups.");
           }
-          return { title, sheetId: sheet.properties.sheetId, headerRow: index + 1, ...schema };
+          return {
+            title,
+            sheetId: sheet.properties.sheetId,
+            gridColumnCount: Number(sheet.properties.gridProperties?.columnCount) || 52,
+            headerRow: index + 1,
+            ...schema
+          };
         }
       }
     }
@@ -820,7 +832,8 @@ async function listSalesLeads(ownerId, ownerRole = "sales") {
   const ownerSpreadsheetId = googleSpreadsheetId(account.spreadsheetUrl);
   if (!ownerSpreadsheetId) throw new Error("Link spreadsheet akun tidak valid.");
   const table = await findLeadTable(ownerSpreadsheetId);
-  const range = `${quoteSheetTitle(table.title)}!A${table.headerRow + 1}:AZ`;
+  const endColumn = columnName(Math.max(table.headers.length - 1, table.gridColumnCount - 1));
+  const range = `${quoteSheetTitle(table.title)}!A${table.headerRow + 1}:${endColumn}`;
   const { values = [] } = await sheetsRequest(`values/${encodeURIComponent(range)}`, {}, ownerSpreadsheetId);
   const mappedLeadRows = values.map((row, index) => ({ row, rowNumber: table.headerRow + index + 1 }))
     .filter(({ row }) =>
@@ -949,7 +962,8 @@ async function deleteSalesLead(lead, ownerRole = "sales") {
   const targetSpreadsheetId = googleSpreadsheetId(account.spreadsheetUrl);
   if (!targetSpreadsheetId) throw new Error("Link spreadsheet akun tidak valid.");
   const table = await findLeadTable(targetSpreadsheetId);
-  const range = `${quoteSheetTitle(table.title)}!A${table.headerRow + 1}:AZ`;
+  const endColumn = columnName(Math.max(table.headers.length - 1, table.gridColumnCount - 1));
+  const range = `${quoteSheetTitle(table.title)}!A${table.headerRow + 1}:${endColumn}`;
   const { values = [] } = await sheetsRequest(
     `values/${encodeURIComponent(range)}`, {}, targetSpreadsheetId
   );
@@ -960,7 +974,7 @@ async function deleteSalesLead(lead, ownerRole = "sales") {
   if (rowIndex < 0) return false;
 
   const rowNumber = table.headerRow + rowIndex + 1;
-  const clearRange = `${quoteSheetTitle(table.title)}!A${rowNumber}:AZ${rowNumber}`;
+  const clearRange = `${quoteSheetTitle(table.title)}!A${rowNumber}:${endColumn}${rowNumber}`;
   await sheetsRequest(`values/${encodeURIComponent(clearRange)}:clear`, {
     method: "POST",
     body: "{}"
@@ -981,7 +995,8 @@ async function saveSalesLead(lead, followUpNumber, ownerRole = "sales") {
   const targetSpreadsheetId = googleSpreadsheetId(account.spreadsheetUrl);
   if (!targetSpreadsheetId) throw new Error("Link spreadsheet akun tidak valid.");
   const table = await findLeadTable(targetSpreadsheetId);
-  const range = `${quoteSheetTitle(table.title)}!A${table.headerRow + 1}:AZ`;
+  const endColumn = columnName(Math.max(table.headers.length - 1, table.gridColumnCount - 1));
+  const range = `${quoteSheetTitle(table.title)}!A${table.headerRow + 1}:${endColumn}`;
   const { values = [] } = await sheetsRequest(`values/${encodeURIComponent(range)}`, {}, targetSpreadsheetId);
   const index = values.findIndex((row, rowIndex) =>
     spreadsheetLeadId(row, table.headerRow + rowIndex + 1, table.columns) === lead.id
