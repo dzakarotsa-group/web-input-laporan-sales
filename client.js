@@ -970,15 +970,24 @@ document.addEventListener("click", async (event) => {
   if (!button) return;
   const lead = state.leads.find((item) => item.id === button.dataset.toggleVisit);
   if (!lead || !canEditLead(lead) || lead.visitAvailable === false) return;
+  const previousVisitBooked = lead.visitBooked;
+  const previousVisitCompleted = lead.visitCompleted;
+  lead.visitBooked = !lead.visitBooked;
+  if (!lead.visitBooked) lead.visitCompleted = false;
   button.disabled = true;
+  render();
   try {
-    await api(`/api/leads/${encodeURIComponent(lead.id)}/visit-plan`, {
+    const data = await api(`/api/leads/${encodeURIComponent(lead.id)}/visit-plan`, {
       method: "PATCH",
-      body: JSON.stringify({ visitBooked: !lead.visitBooked })
+      body: JSON.stringify({ visitBooked: lead.visitBooked })
     });
+    if (data.lead) Object.assign(lead, data.lead);
     await loadLeads();
-    showToast(lead.visitBooked ? "Rencana visit dibatalkan." : "Rencana visit dicatat.");
+    showToast(previousVisitBooked ? "Rencana visit dibatalkan." : "Rencana visit dicatat.");
   } catch (error) {
+    lead.visitBooked = previousVisitBooked;
+    lead.visitCompleted = previousVisitCompleted;
+    render();
     button.disabled = false;
     showToast(error.message);
   }
@@ -989,17 +998,23 @@ document.addEventListener("click", async (event) => {
   if (!button) return;
   const lead = state.leads.find((item) => item.id === button.dataset.toggleVisitCompleted);
   if (!lead || !canEditLead(lead) || (!lead.visitBooked && !lead.visitCompleted)) return;
+  const previousVisitCompleted = lead.visitCompleted;
+  lead.visitCompleted = !lead.visitCompleted;
   button.disabled = true;
+  render();
   try {
-    await api(`/api/leads/${encodeURIComponent(lead.id)}/visit-completed`, {
+    const data = await api(`/api/leads/${encodeURIComponent(lead.id)}/visit-completed`, {
       method: "PATCH",
-      body: JSON.stringify({ visitCompleted: !lead.visitCompleted })
+      body: JSON.stringify({ visitCompleted: lead.visitCompleted })
     });
+    if (data.lead) Object.assign(lead, data.lead);
     await loadLeads();
-    showToast(lead.visitCompleted
+    showToast(previousVisitCompleted
       ? "Status visit terlaksana dibatalkan."
       : "Visit berhasil ditandai terlaksana.");
   } catch (error) {
+    lead.visitCompleted = previousVisitCompleted;
+    render();
     button.disabled = false;
     showToast(error.message);
   }

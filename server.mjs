@@ -635,7 +635,7 @@ function leadFromSpreadsheetRow(row, rowNumber, schema, ownerId, salesName) {
     source: String(get(schema.columns.source)),
     leadCode: String(get(schema.columns.leadCode)),
     indicator: String(get(schema.columns.indicator)).trim(),
-    visitBooked: spreadsheetFlag(get(schema.columns.visitBooked)) || Boolean(spreadsheetDate(get(schema.columns.visitDate))),
+    visitBooked: spreadsheetFlag(get(schema.columns.visitBooked)),
     visitCompleted: spreadsheetFlag(get(schema.columns.visitCompleted)),
     blockBooking: String(get(schema.columns.blockBooking)).trim(),
     visitDate: spreadsheetDate(get(schema.columns.visitDate)),

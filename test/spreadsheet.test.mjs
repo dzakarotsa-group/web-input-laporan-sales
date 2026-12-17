@@ -46,7 +46,8 @@ test("existing sales sheet data is continued in place and kept separate per sale
     "Column 1", "Nama Sales", "Nama User", "Nomor HP", "Domisili", "Sumber Leads", "Kode Leads",
     "FU 1", "FU 2", "FU 3", "FU 4", "FU 5", "FU 6", "FU 7", "FU 8",
     "Rencana Visit", "Visit Terlaksana", "Kode Leads Visit", "Closing", "Kode Leads Closing",
-    "Hasil Akhir", "Hasil Sebelumnya", "Indikator", "Column 1", "Column 2", "Tanggal Closing"
+    "Hasil Akhir", "Hasil Sebelumnya", "Indikator", "Column 1", "Column 2", "Tanggal Closing",
+    "Tanggal Visit"
   ];
   const previousLead = Array(legacyHeaders.length).fill("");
   previousLead[0] = "01/06/2026";
@@ -61,6 +62,7 @@ test("existing sales sheet data is continued in place and kept separate per sale
   previousLead[15] = "TRUE";
   previousLead[17] = "LD-VISIT-LAMA";
   previousLead[20] = "Pernah dihubungi";
+  previousLead[26] = "17/12/2026";
   const nameOnlyLead = Array(legacyHeaders.length).fill("");
   nameOnlyLead[2] = "Lead Nama Saja";
   const phoneOnlyLead = Array(legacyHeaders.length).fill("");
@@ -296,7 +298,7 @@ test("existing sales sheet data is continued in place and kept separate per sale
     const previousLeadResult = result.data.leads.find((lead) => lead.nameUser === "Lead Sebelumnya");
     assert.equal(previousLeadResult.followUps[1].result, "Pernah dihubungi");
     assert.equal(previousLeadResult.visitBooked, true);
-    assert.equal(previousLeadResult.visitDate, "");
+    assert.equal(previousLeadResult.visitDate, "2026-12-17");
     assert.equal(previousLeadResult.visitPlannedAt, "");
     assert.equal(previousLeadResult.visitAvailable, true);
     assert.equal(previousLeadResult.visitCompleted, false);
@@ -342,9 +344,9 @@ test("existing sales sheet data is continued in place and kept separate per sale
     assert.equal(result.response.status, 200, JSON.stringify(result.data));
     assert.equal(result.data.lead.visitBooked, true);
     assert.ok(Date.parse(result.data.lead.visitPlannedAt));
-    assert.equal(workbooks.get("siti-sheet-id").get("Input Harian")[0][26], "Tanggal Rencana Visit");
+    assert.equal(workbooks.get("siti-sheet-id").get("Input Harian")[0][27], "Tanggal Rencana Visit");
     assert.equal(workbooks.get("siti-sheet-id").get("Input Harian")[1][15], true);
-    assert.equal(workbooks.get("siti-sheet-id").get("Input Harian")[1][26], result.data.lead.visitPlannedAt);
+    assert.equal(workbooks.get("siti-sheet-id").get("Input Harian")[1][27], result.data.lead.visitPlannedAt);
 
     result = await request(app.base, `/api/leads/${oldLeadId}/visit-completed`, {
       method: "PATCH",
@@ -568,7 +570,7 @@ test("existing sales sheet data is continued in place and kept separate per sale
     assert.equal(existingLead.visitCompleted, true);
     assert.equal(existingLead.blockBooking, "A-12");
     assert.equal(existingLead.status, "Closing");
-    assert.equal(existingLead.visitPlannedAt, workbooks.get("siti-sheet-id").get("Input Harian")[1][26]);
+    assert.equal(existingLead.visitPlannedAt, workbooks.get("siti-sheet-id").get("Input Harian")[1][27]);
     assert.equal(workbooks.get("siti-sheet-id").get("Input Harian").length, 6);
     assert.equal(workbooks.get("siti-sheet-id").has("leads"), false);
     assert.equal(workbooks.get("siti-sheet-id").get("Input Harian")[5][20], "Masih dipertimbangkan");
