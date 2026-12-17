@@ -29,6 +29,7 @@ const LEAD_PAGE_SIZE = 50;
 let appLoadingVisible = true;
 let requestSequence = 0;
 const activeRequests = new Map();
+const pendingVisitIds = new Set();
 const leadFilterLabels = {
   month: "Leads bulan ini",
   due: "Perlu follow-up",
@@ -316,21 +317,26 @@ function renderIndicator(value) {
 function renderVisitToggle(lead) {
   const checked = Boolean(lead.visitBooked);
   const readOnly = !canEditLead(lead);
-  const unavailable = readOnly || lead.visitAvailable === false;
+  const pending = pendingVisitIds.has(lead.id);
+  const unavailable = readOnly || lead.visitAvailable === false || pending;
   const action = checked ? "Batalkan janji visit" : "Buat janji visit";
   const label = checked ? "Janji visit" : "Rencana visit";
   const title = readOnly
     ? "Akun ini hanya dapat melihat data"
-    : "Kolom Rencana Visit tidak ditemukan di spreadsheet";
+    : pending
+      ? "Menyimpan perubahan..."
+      : "Kolom Rencana Visit tidak ditemukan di spreadsheet";
   return `<button class="visit-toggle${checked ? " is-checked" : ""}" type="button" data-toggle-visit="${safeText(lead.id)}" aria-label="${action}" aria-pressed="${checked}"${unavailable ? ` disabled title="${title}"` : ""}><span class="visit-checkmark" aria-hidden="true">${checked ? "✓" : "+"}</span><span>${label}</span></button>`;
 }
 
 function renderVisitCompletedToggle(lead) {
   const checked = Boolean(lead.visitCompleted);
-  const canToggle = canEditLead(lead) && (lead.visitBooked || checked);
+  const pending = pendingVisitIds.has(lead.id);
+  const canToggle = canEditLead(lead) && (lead.visitBooked || checked) && !pending;
   const title = !canEditLead(lead)
     ? "Akun ini hanya dapat melihat data"
-    : canToggle ? "" : "Buat Rencana Visit terlebih dahulu";
+    : pending ? "Menyimpan perubahan..."
+      : canToggle ? "" : "Buat Rencana Visit terlebih dahulu";
   return `<button class="visit-toggle visit-completed-toggle${checked ? " is-checked" : ""}" type="button" data-toggle-visit-completed="${safeText(lead.id)}" aria-pressed="${checked}"${canToggle ? "" : ` disabled title="${title}"`}><span class="visit-checkmark" aria-hidden="true">${checked ? "✓" : "+"}</span><span>${checked ? "Terlaksana" : "Visit terlaksana"}</span></button>`;
 }
 
@@ -969,12 +975,12 @@ document.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-toggle-visit]");
   if (!button) return;
   const lead = state.leads.find((item) => item.id === button.dataset.toggleVisit);
-  if (!lead || !canEditLead(lead) || lead.visitAvailable === false) return;
+  if (!lead || pendingVisitIds.has(lead.id) || !canEditLead(lead) || lead.visitAvailable === false) return;
   const previousVisitBooked = lead.visitBooked;
   const previousVisitCompleted = lead.visitCompleted;
+  pendingVisitIds.add(lead.id);
   lead.visitBooked = !lead.visitBooked;
   if (!lead.visitBooked) lead.visitCompleted = false;
-  button.disabled = true;
   render();
   try {
     const data = await api(`/api/leads/${encodeURIComponent(lead.id)}/visit-plan`, {
@@ -982,14 +988,14 @@ document.addEventListener("click", async (event) => {
       body: JSON.stringify({ visitBooked: lead.visitBooked })
     });
     if (data.lead) Object.assign(lead, data.lead);
-    await loadLeads();
     showToast(previousVisitBooked ? "Rencana visit dibatalkan." : "Rencana visit dicatat.");
   } catch (error) {
     lead.visitBooked = previousVisitBooked;
     lead.visitCompleted = previousVisitCompleted;
-    render();
-    button.disabled = false;
     showToast(error.message);
+  } finally {
+    pendingVisitIds.delete(lead.id);
+    render();
   }
 });
 
@@ -997,10 +1003,11 @@ document.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-toggle-visit-completed]");
   if (!button) return;
   const lead = state.leads.find((item) => item.id === button.dataset.toggleVisitCompleted);
-  if (!lead || !canEditLead(lead) || (!lead.visitBooked && !lead.visitCompleted)) return;
+  if (!lead || pendingVisitIds.has(lead.id) || !canEditLead(lead) ||
+    (!lead.visitBooked && !lead.visitCompleted)) return;
   const previousVisitCompleted = lead.visitCompleted;
+  pendingVisitIds.add(lead.id);
   lead.visitCompleted = !lead.visitCompleted;
-  button.disabled = true;
   render();
   try {
     const data = await api(`/api/leads/${encodeURIComponent(lead.id)}/visit-completed`, {
@@ -1008,15 +1015,15 @@ document.addEventListener("click", async (event) => {
       body: JSON.stringify({ visitCompleted: lead.visitCompleted })
     });
     if (data.lead) Object.assign(lead, data.lead);
-    await loadLeads();
     showToast(previousVisitCompleted
       ? "Status visit terlaksana dibatalkan."
       : "Visit berhasil ditandai terlaksana.");
   } catch (error) {
     lead.visitCompleted = previousVisitCompleted;
-    render();
-    button.disabled = false;
     showToast(error.message);
+  } finally {
+    pendingVisitIds.delete(lead.id);
+    render();
   }
 });
 

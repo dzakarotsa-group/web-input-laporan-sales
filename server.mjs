@@ -1058,6 +1058,71 @@ async function saveSalesLead(lead, followUpNumber, ownerRole = "sales") {
   return lead;
 }
 
+async function updateSpreadsheetVisit(ownerId, ownerRole, leadId, updates) {
+  const account = ownerRole === "leader"
+    ? await findMarketingLeaderById(ownerId)
+    : await findSalesAccountById(ownerId);
+  if (!account?.spreadsheetUrl) {
+    return { status: 404, error: "Akun sales tidak ditemukan." };
+  }
+  const targetSpreadsheetId = googleSpreadsheetId(account.spreadsheetUrl);
+  if (!targetSpreadsheetId) throw new Error("Link spreadsheet akun tidak valid.");
+  const table = await findLeadTable(targetSpreadsheetId);
+  if (updates.visitBooked !== undefined && table.columns.visitBooked === undefined) {
+    return { status: 400, error: "Kolom Rencana Visit tidak ditemukan di spreadsheet sales." };
+  }
+  const endColumn = columnName(Math.max(table.headers.length - 1, table.gridColumnCount - 1));
+  const range = `${quoteSheetTitle(table.title)}!A${table.headerRow + 1}:${endColumn}`;
+  const { values = [] } = await sheetsRequest(
+    `values/${encodeURIComponent(range)}`, {}, targetSpreadsheetId
+  );
+  const index = values.findIndex((row, rowIndex) =>
+    spreadsheetLeadId(row, table.headerRow + rowIndex + 1, table.columns) === leadId
+  );
+  if (index < 0) return { status: 404, error: "Lead tidak ditemukan." };
+
+  const rowNumber = table.headerRow + index + 1;
+  const lead = leadFromSpreadsheetRow(values[index], rowNumber, table, ownerId, account.name);
+  if (updates.visitCompleted === true && !lead.visitBooked) {
+    return { status: 400, error: "Buat Rencana Visit terlebih dahulu." };
+  }
+  if (updates.visitBooked !== undefined) {
+    await ensureVisitPlannedAtColumn(table, targetSpreadsheetId);
+  }
+  if (updates.visitCompleted !== undefined) {
+    await ensureLeadColumn(table, "visitCompleted", "Visit Terlaksana", targetSpreadsheetId);
+  }
+
+  const sheetUpdates = [];
+  const addUpdate = (field, value) => {
+    const column = table.columns[field];
+    if (column === undefined) return;
+    sheetUpdates.push({
+      range: `${quoteSheetTitle(table.title)}!${columnName(column)}${rowNumber}`,
+      values: [[value]]
+    });
+  };
+  if (updates.visitBooked !== undefined) {
+    lead.visitBooked = updates.visitBooked;
+    lead.visitPlannedAt = updates.visitBooked ? new Date().toISOString() : "";
+    addUpdate("visitBooked", updates.visitBooked);
+    addUpdate("visitPlannedAt", lead.visitPlannedAt);
+    if (!updates.visitBooked) {
+      lead.visitCompleted = false;
+      addUpdate("visitCompleted", false);
+    }
+  }
+  if (updates.visitCompleted !== undefined) {
+    lead.visitCompleted = updates.visitCompleted;
+    addUpdate("visitCompleted", updates.visitCompleted);
+  }
+  await sheetsRequest("values:batchUpdate", {
+    method: "POST",
+    body: JSON.stringify({ valueInputOption: "RAW", data: sheetUpdates })
+  }, targetSpreadsheetId);
+  return { lead };
+}
+
 function addDays(date, days) {
   const parsed = new Date(`${date}T00:00:00.000Z`);
   parsed.setUTCDate(parsed.getUTCDate() + days);
@@ -1600,32 +1665,28 @@ export async function handleRequest(request, response) {
         return;
       }
       const ownerId = session.role === "leader" ? session.leaderId : session.salesId;
-      const lead = (await listSalesLeads(ownerId, session.role))
-        .find((item) => item.id === decodeURIComponent(visitPlanMatch[1]));
-      if (!lead) {
-        sendJson(response, 404, { error: "Lead tidak ditemukan." });
-        return;
-      }
+      const leadId = decodeURIComponent(visitPlanMatch[1]);
+      let lead;
       if (sheetsEnabled) {
-        const account = session.role === "leader"
-          ? await findMarketingLeaderById(ownerId)
-          : await findSalesAccountById(ownerId);
-        if (!account) {
-          sendJson(response, 404, { error: "Akun sales tidak ditemukan." });
+        const result = await updateSpreadsheetVisit(ownerId, session.role, leadId, {
+          visitBooked: input.visitBooked
+        });
+        if (result.error) {
+          sendJson(response, result.status, { error: result.error });
           return;
         }
-        const targetSpreadsheetId = googleSpreadsheetId(account.spreadsheetUrl);
-        const table = await findLeadTable(targetSpreadsheetId);
-        if (table.columns.visitBooked === undefined) {
-          sendJson(response, 400, { error: "Kolom Rencana Visit tidak ditemukan di spreadsheet sales." });
+        lead = result.lead;
+      } else {
+        lead = leads.find((item) => item.id === leadId && item.ownerId === ownerId);
+        if (!lead) {
+          sendJson(response, 404, { error: "Lead tidak ditemukan." });
           return;
         }
-        await ensureVisitPlannedAtColumn(table, targetSpreadsheetId);
+        lead.visitBooked = input.visitBooked;
+        if (!input.visitBooked) lead.visitCompleted = false;
+        lead.visitPlannedAt = input.visitBooked ? new Date().toISOString() : "";
       }
-      lead.visitBooked = input.visitBooked;
-      if (!input.visitBooked) lead.visitCompleted = false;
-      lead.visitPlannedAt = input.visitBooked ? new Date().toISOString() : "";
-      sendJson(response, 200, { lead: await saveSalesLead(lead, null, session.role) });
+      sendJson(response, 200, { lead });
     } catch (error) {
       sendRouteError(response, error, "Rencana visit tidak dapat diperbarui.");
     }
@@ -1645,30 +1706,30 @@ export async function handleRequest(request, response) {
         return;
       }
       const ownerId = session.role === "leader" ? session.leaderId : session.salesId;
-      const lead = (await listSalesLeads(ownerId, session.role))
-        .find((item) => item.id === decodeURIComponent(visitCompletedMatch[1]));
-      if (!lead) {
-        sendJson(response, 404, { error: "Lead tidak ditemukan." });
-        return;
-      }
-      if (input.visitCompleted && !lead.visitBooked) {
-        sendJson(response, 400, { error: "Buat Rencana Visit terlebih dahulu." });
-        return;
-      }
+      const leadId = decodeURIComponent(visitCompletedMatch[1]);
+      let lead;
       if (sheetsEnabled) {
-        const account = session.role === "leader"
-          ? await findMarketingLeaderById(ownerId)
-          : await findSalesAccountById(ownerId);
-        if (!account) {
-          sendJson(response, 404, { error: "Akun sales tidak ditemukan." });
+        const result = await updateSpreadsheetVisit(ownerId, session.role, leadId, {
+          visitCompleted: input.visitCompleted
+        });
+        if (result.error) {
+          sendJson(response, result.status, { error: result.error });
           return;
         }
-        const targetSpreadsheetId = googleSpreadsheetId(account.spreadsheetUrl);
-        const table = await findLeadTable(targetSpreadsheetId);
-        await ensureLeadColumn(table, "visitCompleted", "Visit Terlaksana", targetSpreadsheetId);
+        lead = result.lead;
+      } else {
+        lead = leads.find((item) => item.id === leadId && item.ownerId === ownerId);
+        if (!lead) {
+          sendJson(response, 404, { error: "Lead tidak ditemukan." });
+          return;
+        }
+        if (input.visitCompleted && !lead.visitBooked) {
+          sendJson(response, 400, { error: "Buat Rencana Visit terlebih dahulu." });
+          return;
+        }
+        lead.visitCompleted = input.visitCompleted;
       }
-      lead.visitCompleted = input.visitCompleted;
-      sendJson(response, 200, { lead: await saveSalesLead(lead, null, session.role) });
+      sendJson(response, 200, { lead });
     } catch (error) {
       sendRouteError(response, error, "Status visit tidak dapat diperbarui.");
     }
