@@ -1,4 +1,4 @@
-export function whatsappChatUrl(phone) {
+export function whatsappChatUrl(phone, userAgent = "") {
   const input = String(phone ?? "").trim();
   if (!input) return "";
 
@@ -17,7 +17,11 @@ export function whatsappChatUrl(phone) {
     number = `62${number}`;
   }
 
-  return number.length >= 8 && number.length <= 15
-    ? `https://wa.me/${number}`
-    : "";
+  if (number.length < 8 || number.length > 15) return "";
+
+  const webUrl = `https://wa.me/${number}`;
+  if (/android/i.test(userAgent)) {
+    return `intent://send?phone=${number}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=${encodeURIComponent(webUrl)};end`;
+  }
+  return webUrl;
 }

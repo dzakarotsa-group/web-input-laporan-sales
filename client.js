@@ -265,7 +265,7 @@ function renderLeadRows(targetId, query = "", includePhone = false) {
       : lead.nameUser
         ? lead.leadCode || lead.phone || "Lead baru"
         : "Nama belum diisi";
-    const whatsappUrl = whatsappChatUrl(lead.phone);
+    const whatsappUrl = whatsappChatUrl(lead.phone, navigator.userAgent);
     const whatsappAction = whatsappUrl
       ? `<a class="row-action whatsapp-action" href="${safeText(whatsappUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Buka WhatsApp untuk ${safeText(displayName)}" title="Chat WhatsApp">WA</a>`
       : "";
