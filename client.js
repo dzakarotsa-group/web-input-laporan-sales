@@ -1265,6 +1265,46 @@ byId("leaders-table-body").addEventListener("click", async (event) => {
 });
 
 setAppLoading("Menghubungkan ke server dan memeriksa sesi...");
+let installPrompt = null;
+const installButton = byId("install-app-button");
+const isStandalone = window.matchMedia("(display-mode: standalone)").matches ||
+  window.navigator.standalone === true;
+if (!isStandalone) installButton.classList.remove("is-hidden");
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installPrompt = event;
+  installButton.classList.remove("is-hidden");
+});
+
+installButton.addEventListener("click", async () => {
+  if (installPrompt) {
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    installButton.classList.add("is-hidden");
+    return;
+  }
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (isIos) {
+    showToast("Di iPhone: buka menu Share, lalu pilih Tambah ke Layar Utama.", "info");
+  } else {
+    showToast("Gunakan menu browser lalu pilih Pasang aplikasi atau Tambah ke layar utama.", "info");
+  }
+});
+
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  installButton.classList.add("is-hidden");
+  showToast("Lead Desk berhasil dipasang.");
+});
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+
 api("/api/health").then(({ mode }) => {
   state.storageMode = mode;
   if (mode === "spreadsheet") {

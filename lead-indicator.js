@@ -1,4 +1,4 @@
-const INDICATOR_CUES = {
+ const INDICATOR_CUES = {
   COLD: [
     "belum merespons", "belum merespon", "belum membalas", "belum balas", "tidak membalas",
     "tidak balas", "read doang", "centang dua abu", "cuma dibaca", "salah sambung",

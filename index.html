@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f6f7fb">
     <meta name="description" content="Aplikasi input leads dan follow-up berbasis Google Sheets.">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Lead Desk">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" type="image/svg+xml" href="/icon.svg">
+    <link rel="apple-touch-icon" href="/icon-192.png">
     <title>Lead Desk</title>
     <link rel="stylesheet" href="/styles.css">
     <script type="module" src="/client.js"></script>
@@ -90,6 +97,10 @@
         <header class="topbar">
           <div class="breadcrumbs"><span>Workspace</span><span aria-hidden="true">/</span><strong id="breadcrumb-current">Ringkasan</strong></div>
           <div class="topbar-actions">
+            <button class="button button-secondary install-app-button is-hidden" id="install-app-button" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>
+              Pasang aplikasi
+            </button>
             <span class="request-progress is-hidden" id="request-progress" role="status" aria-live="polite" aria-busy="false">
               <span class="request-progress-spinner" aria-hidden="true"></span>
               <span id="request-progress-message">Memuat data...</span>

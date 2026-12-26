@@ -70,7 +70,9 @@ const mimeTypes = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml"
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".webmanifest": "application/manifest+json"
 };
 
 const sampleNow = Date.now();
@@ -1857,7 +1859,7 @@ export async function handleRequest(request, response) {
   }
 
   const asset = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
-  if (!["index.html", "styles.css", "client.js", "visit-schedule.js", "follow-up-schedule.js", "whatsapp-link.js", "leader-dashboard.js"].includes(asset)) {
+  if (!["index.html", "styles.css", "client.js", "visit-schedule.js", "follow-up-schedule.js", "whatsapp-link.js", "leader-dashboard.js", "manifest.webmanifest", "sw.js", "icon.svg", "icon-192.png", "icon-512.png", "lead-indicator.js"].includes(asset)) {
     response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     response.end("Not found");
     return;

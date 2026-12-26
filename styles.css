@@ -294,6 +294,8 @@ select.input-control { appearance: auto; }
 .form-grid .input-control { font-weight: 400; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 9px; padding-top: 20px; margin-top: 21px; border-top: 1px solid #f0f1f5; }
 .toast-region { position: fixed; right: 20px; bottom: 20px; z-index: 40; display: grid; gap: 9px; }
+.install-app-button { min-height: 34px; padding: 0 10px; gap: 7px; font-size: 10px; }
+.install-app-button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .toast { max-width: min(360px, calc(100vw - 40px)); display: flex; align-items: center; gap: 9px; padding: 12px 15px; border: 1px solid #dcefe6; border-radius: 9px; color: #256c53; background: white; box-shadow: var(--shadow); font-size: 11px; animation: toast-in .2s ease-out; }
 .toast::before { content: "✓"; width: 19px; height: 19px; display: grid; place-items: center; border-radius: 50%; color: #16835d; background: #e6f7ee; font-weight: 700; }
 .toast-error { border-color: #f0d7d7; color: #9e3f3f; }
