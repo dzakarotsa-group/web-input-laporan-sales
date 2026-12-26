@@ -267,7 +267,7 @@ function renderLeadRows(targetId, query = "", includePhone = false) {
         : "Nama belum diisi";
     const whatsappUrl = whatsappChatUrl(lead.phone, navigator.userAgent);
     const whatsappAction = whatsappUrl
-      ? `<a class="row-action whatsapp-action" href="${safeText(whatsappUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Buka WhatsApp untuk ${safeText(displayName)}" title="Chat WhatsApp">WA</a>`
+      ? `<a class="row-action whatsapp-action" href="${safeText(whatsappUrl)}" target="${/android/i.test(navigator.userAgent) ? "_self" : "_blank"}" rel="noopener noreferrer" aria-label="Buka WhatsApp untuk ${safeText(displayName)}" title="Chat WhatsApp">WA</a>`
       : "";
     const editActions = canEditLead(lead)
       ? `<button class="row-action" type="button" data-edit-lead="${safeText(lead.id)}" aria-label="Edit data ${safeText(lead.nameUser)}" title="Edit lead">✎</button><button class="row-action" type="button" data-follow-up="${safeText(lead.id)}" aria-label="Catat follow-up untuk ${safeText(lead.nameUser)}" title="Catat hasil follow-up">›</button><button class="row-action delete-lead-action" type="button" data-delete-lead="${safeText(lead.id)}" aria-label="Hapus data ${safeText(lead.nameUser)}" title="Hapus lead">×</button>`
