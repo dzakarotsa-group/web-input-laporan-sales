@@ -1867,8 +1867,12 @@ export async function handleRequest(request, response) {
   try {
     const filePath = join(root, asset);
     const content = await readFile(filePath);
+    const cacheControl = ["manifest.webmanifest", "sw.js"].includes(asset)
+      ? "no-cache"
+      : "public, max-age=86400";
     response.writeHead(200, {
       "Content-Type": mimeTypes[extname(filePath)] || "application/octet-stream",
+      "Cache-Control": cacheControl,
       "X-Content-Type-Options": "nosniff"
     });
     response.end(content);

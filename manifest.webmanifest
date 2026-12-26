@@ -2,6 +2,7 @@
   "name": "Lead Desk",
   "short_name": "Lead Desk",
   "description": "Aplikasi input leads dan follow-up",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
