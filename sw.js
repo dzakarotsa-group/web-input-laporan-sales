@@ -1,4 +1,4 @@
-const CACHE_NAME = "lead-desk-v1";
+const CACHE_NAME = "lead-desk-v2";
 const APP_SHELL = ["/", "/styles.css", "/client.js", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -22,15 +22,19 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/")) return;
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      }).catch(() => cached);
-      return cached || network;
-    })
+    fetch(request).then((response) => {
+      if (!response.ok) return response;
+      return caches.open(CACHE_NAME)
+        .then((cache) => cache.put(request, response.clone()))
+        .then(() => response)
+        .catch((error) => {
+          console.error("Gagal memperbarui cache aplikasi.", error);
+          return response;
+        });
+    }).catch(() => caches.match(request).then((cached) => {
+      if (cached) return cached;
+      if (request.mode === "navigate") return caches.match("/");
+      throw new Error(`Aset aplikasi tidak tersedia saat offline: ${request.url}`);
+    }))
   );
 });

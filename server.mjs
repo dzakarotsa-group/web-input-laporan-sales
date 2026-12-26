@@ -1867,7 +1867,11 @@ export async function handleRequest(request, response) {
   try {
     const filePath = join(root, asset);
     const content = await readFile(filePath);
-    const cacheControl = ["manifest.webmanifest", "sw.js"].includes(asset)
+    const cacheControl = [
+      "index.html", "styles.css", "client.js", "visit-schedule.js",
+      "follow-up-schedule.js", "whatsapp-link.js", "leader-dashboard.js",
+      "manifest.webmanifest", "sw.js"
+    ].includes(asset)
       ? "no-cache"
       : "public, max-age=86400";
     response.writeHead(200, {

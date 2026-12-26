@@ -25,8 +25,10 @@ test("serves installable PWA assets", async () => {
   const origin = `http://127.0.0.1:${server.address().port}`;
 
   try {
-    const [page, manifest, worker, icon192, icon512] = await Promise.all([
+    const [page, client, whatsappLink, manifest, worker, icon192, icon512] = await Promise.all([
       fetch(`${origin}/`),
+      fetch(`${origin}/client.js`),
+      fetch(`${origin}/whatsapp-link.js`),
       fetch(`${origin}/manifest.webmanifest`),
       fetch(`${origin}/sw.js`),
       fetch(`${origin}/icon-192.png`),
@@ -35,10 +37,14 @@ test("serves installable PWA assets", async () => {
 
     assert.equal(page.status, 200);
     assert.match(await page.text(), /rel="manifest"/);
+    assert.equal(client.headers.get("cache-control"), "no-cache");
+    assert.equal(whatsappLink.headers.get("cache-control"), "no-cache");
     assert.equal(manifest.status, 200);
     assert.equal(manifest.headers.get("content-type"), "application/manifest+json");
+    assert.equal(manifest.headers.get("cache-control"), "no-cache");
     assert.equal(worker.status, 200);
-    assert.match(await worker.text(), /lead-desk-v1/);
+    assert.equal(worker.headers.get("cache-control"), "no-cache");
+    assert.match(await worker.text(), /lead-desk-v2/);
     assert.equal(icon192.status, 200);
     assert.equal(icon512.status, 200);
   } finally {
